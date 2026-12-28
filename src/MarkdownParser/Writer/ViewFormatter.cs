@@ -30,6 +30,12 @@ namespace MarkdownParser.Writer
 
         private Dictionary<string, Reference> ReferenceMap;
 
+        internal void RegisterReferenceDefinitions(Block documentBlock)
+        {
+            ReferenceMap = documentBlock.Document.ReferenceMap;
+            _writer.RegisterReferenceDefinitions(ReferenceMap);
+        }
+
         private void WriteBlockToView(Block block, ViewWriter<T> writer, bool continueWithNextSibling = true)
         {
             var tag = block?.Tag;
@@ -41,8 +47,7 @@ namespace MarkdownParser.Writer
             switch (tag)
             {
                 case BlockTag.Document:
-                    ReferenceMap = block.Document.ReferenceMap;
-                    _writer.RegisterReferenceDefinitions(block.Document.ReferenceMap);
+                    RegisterReferenceDefinitions(block);
                     WriteBlockToView(block.FirstChild, writer);
                     break;
                 case BlockTag.Paragraph:

@@ -1,5 +1,6 @@
 ﻿using System.Text.RegularExpressions;
 using FluentAssertions;
+using MarkdownParser.Models;
 using MarkdownParser.Test.Mocks;
 using MarkdownParser.Test.Services;
 
@@ -171,5 +172,100 @@ public class MarkdownParseStreamSectionsSpecs
 
         var listitems = parseResult.First().Substring(parseResult.First().IndexOf("-listitemview") + 1).Split('-');
         listitems.Length.Should().Be(3);
+    }
+
+    [DataTestMethod]
+    [DataRow("Sections.referencedefinitions.md")]
+    [DataRow("TextEmphasis.basic-placeholders.md")]
+    [DataRow("Combined.full-example.md")]
+    public void When_stream_parsing_it_should_give_the_same_result_as_the_parser(string filepath)
+    {
+        //-----------------------------------------------------------------------------------------------------------
+        // Arrange
+        //-----------------------------------------------------------------------------------------------------------
+        var markdown = FileReader.ReadFile(filepath);
+        var parserSupplier = new StringComponentSupplier();
+        var streamSupplier = new StringComponentSupplier();
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Act
+        //-----------------------------------------------------------------------------------------------------------
+        var expected = new MarkdownParser<string>(parserSupplier).Parse(markdown);
+        var parseResult = ReadAll(streamSupplier, markdown);
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Assert
+        //-----------------------------------------------------------------------------------------------------------
+        parseResult.Should().Equal(expected);
+        streamSupplier.MarkdownReferenceDefinitions.Should().BeEquivalentTo(parserSupplier.MarkdownReferenceDefinitions);
+    }
+
+    [TestMethod]
+    public void When_stream_parsing_it_should_publish_reference_definitions_before_creating_views()
+    {
+        //-----------------------------------------------------------------------------------------------------------
+        // Arrange
+        //-----------------------------------------------------------------------------------------------------------
+        var markdown = FileReader.ReadFile("TextEmphasis.basic-placeholders.md");
+        var supplier = new DefinitionCountingSupplier();
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Act
+        //-----------------------------------------------------------------------------------------------------------
+        ReadAll(supplier, markdown);
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Assert
+        //-----------------------------------------------------------------------------------------------------------
+        supplier.DefinitionCounts.Should().Equal(3, 3, 3);
+    }
+
+    [TestMethod]
+    public void When_stream_parsing_with_a_reused_supplier_it_should_clear_old_reference_definitions()
+    {
+        //-----------------------------------------------------------------------------------------------------------
+        // Arrange
+        //-----------------------------------------------------------------------------------------------------------
+        var supplier = new StringComponentSupplier();
+        new MarkdownParser<string>(supplier).Parse(FileReader.ReadFile("Sections.referencedefinitions.md"));
+        supplier.MarkdownReferenceDefinitions.Should().HaveCount(1);
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Act
+        //-----------------------------------------------------------------------------------------------------------
+        ReadAll(supplier, "Text without definitions");
+
+        //-----------------------------------------------------------------------------------------------------------
+        // Assert
+        //-----------------------------------------------------------------------------------------------------------
+        supplier.MarkdownReferenceDefinitions.Should().BeEmpty();
+    }
+
+    private static List<string> ReadAll(StringComponentSupplier supplier, string markdown)
+    {
+        var parseResult = new List<string>();
+
+        using var reader = new StringReader(markdown);
+        using var markdownParseStream = new MarkdownParseStream<string>(supplier, reader);
+
+        var output = markdownParseStream.Read();
+        while (output != null) // default(string) is NULL
+        {
+            parseResult.Add(output);
+            output = markdownParseStream.Read();
+        }
+
+        return parseResult;
+    }
+
+    private class DefinitionCountingSupplier : StringComponentSupplier
+    {
+        public List<int> DefinitionCounts { get; } = [];
+
+        public override string CreateTextView(TextBlock textBlock)
+        {
+            DefinitionCounts.Add(MarkdownReferenceDefinitions?.Length ?? 0);
+            return base.CreateTextView(textBlock);
+        }
     }
 }
