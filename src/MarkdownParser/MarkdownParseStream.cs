@@ -9,6 +9,7 @@ namespace MarkdownParser
     public class MarkdownParseStream<T> : IDisposable
     {
         private readonly TextReader _markdownSource;
+        private readonly IViewSupplier<T> _viewSupplier;
 
         private Block _markdownDocument;
         private Block _workingBlock;
@@ -21,6 +22,7 @@ namespace MarkdownParser
         public MarkdownParseStream(IViewSupplier<T> viewSupplier, TextReader markdownSource)
         {
             _markdownSource = markdownSource;
+            _viewSupplier = viewSupplier;
             _formatter = new ViewFormatter<T>(viewSupplier);
         }
 
@@ -32,7 +34,10 @@ namespace MarkdownParser
         {
             if (_markdownDocument == null)
             {
+                _viewSupplier.Clear();
+
                 _markdownDocument = MarkdownParser<T>.GetMarkdownDocument(_markdownSource);
+                _formatter.RegisterReferenceDefinitions(_markdownDocument);
 
                 // Set first block to parse
                 _workingBlock = _markdownDocument.FirstChild;

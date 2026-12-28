@@ -11,7 +11,7 @@ internal class StringComponentSupplier : IViewSupplier<string>
         MarkdownReferenceDefinitions = markdownReferenceDefinitions.ToArray();
     }
 
-    public string CreateTextView(TextBlock textBlock)
+    public virtual string CreateTextView(TextBlock textBlock)
     {
         var content = textBlock.ExtractLiteralContent(Settings.TextualLineBreak);
         return $"textview:{content}";
